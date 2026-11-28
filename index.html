@@ -27,9 +27,8 @@
   <ul class="pdf-list" id="pdfList">Loading documents...</ul>
 
   <script>
-    // --- CONFIGURATION: UPDATE THESE TWO LINES ---
-    const GITHUB_USER = 'YOUR_USERNAME';
-    const GITHUB_REPO = 'YOUR_REPO';
+    const GITHUB_USER = 'Redmond';
+    const GITHUB_REPO = 'Abclookup';
     const FOLDER_PATH = 'pdfs';
 
     let allPdfs = [];
@@ -55,27 +54,4 @@
         return;
       }
       list.innerHTML = pdfs.map(pdf => {
-        // Clean up filename for display (removes .pdf and replaces dashes/underscores with spaces)
-        const displayName = pdf.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
-        // Uses relative path so it opens directly from your GitHub Pages site
-        const fileUrl = `${FOLDER_PATH}/${encodeURIComponent(pdf.name)}`;
-        return `
-          <li class="pdf-item">
-            <span class="pdf-title">${displayName}</span>
-            <a href="${fileUrl}" target="_blank" class="btn">View / Download</a>
-          </li>
-        `;
-      }).join('');
-    }
-
-    function filterPDFs() {
-      const query = document.getElementById('searchInput').value.toLowerCase();
-      const filtered = allPdfs.filter(pdf => pdf.name.toLowerCase().includes(query));
-      renderPDFs(filtered);
-    }
-
-    fetchPDFs();
-  </script>
-</body>
-  </html>
-  
+        const displayName = pdf.name.replace(/\.pdf$/
