@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Library</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 750px; margin: 40px auto; padding: 0 20px; color: #222; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    input[type="text"] { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; margin-bottom: 20px; }
+    .pdf-list { list-style: none; padding: 0; }
+    .pdf-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border: 1px solid #e0e0e0; border-radius: 6px; margin-bottom: 10px; background: #fafafa; }
+    .pdf-title { font-weight: 500; word-break: break-word; padding-right: 15px; }
+    .btn { text-decoration: none; background: #0066cc; color: white; padding: 8px 14px; border-radius: 4px; font-size: 14px; white-space: nowrap; }
+    .btn:hover { background: #0052a3; }
+    .admin-link { font-size: 14px; color: #666; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>PDF Library</h1>
+    <a href="admin.html" class="admin-link">Admin</a>
+  </header>
+
+  <input type="text" id="searchInput" placeholder="Search PDFs by filename..." onkeyup="filterPDFs()">
+  <ul class="pdf-list" id="pdfList">Loading documents...</ul>
+
+  <script>
+    // --- CONFIGURATION: UPDATE THESE TWO LINES ---
+    const GITHUB_USER = 'YOUR_USERNAME';
+    const GITHUB_REPO = 'YOUR_REPO';
+    const FOLDER_PATH = 'pdfs';
+
+    let allPdfs = [];
+
+    async function fetchPDFs() {
+      const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${FOLDER_PATH}`;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Could not load PDFs');
+        const files = await response.json();
+        
+        allPdfs = files.filter(file => file.name.toLowerCase().endsWith('.pdf'));
+        renderPDFs(allPdfs);
+      } catch (error) {
+        document.getElementById('pdfList').innerHTML = '<li>No PDFs found or repository not configured yet.</li>';
+      }
+    }
+
+    function renderPDFs(pdfs) {
+      const list = document.getElementById('pdfList');
+      if (pdfs.length === 0) {
+        list.innerHTML = '<li>No matching PDFs found.</li>';
+        return;
+      }
+      list.innerHTML = pdfs.map(pdf => {
+        // Clean up filename for display (removes .pdf and replaces dashes/underscores with spaces)
+        const displayName = pdf.name.replace(/\.pdf$/i, '').replace(/[-_]/g, ' ');
+        // Uses relative path so it opens directly from your GitHub Pages site
+        const fileUrl = `${FOLDER_PATH}/${encodeURIComponent(pdf.name)}`;
+        return `
+          <li class="pdf-item">
+            <span class="pdf-title">${displayName}</span>
+            <a href="${fileUrl}" target="_blank" class="btn">View / Download</a>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function filterPDFs() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allPdfs.filter(pdf => pdf.name.toLowerCase().includes(query));
+      renderPDFs(filtered);
+    }
+
+    fetchPDFs();
+  </script>
+</body>
+  </html>
+  
