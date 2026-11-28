@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Library - Admin</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 750px; margin: 40px auto; padding: 0 20px; color: #222; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .card { border: 1px solid #ddd; padding: 20px; border-radius: 8px; margin-bottom: 25px; background: #f9f9f9; }
+    input[type="password"], input[type="file"] { width: 100%; padding: 10px; margin: 8px 0 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    button { background: #28a745; color: white; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #218838; }
+    .actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .view-btn { text-decoration: none; background: #0066cc; color: white; padding: 6px 12px; border-radius: 4px; font-size: 14px; }
+    .view-btn:hover { background: #0052a3; }
+    button.delete-btn { background: #dc3545; padding: 6px 12px; }
+    button.delete-btn:hover { background: #c82333; }
+    .pdf-list { list-style: none; padding: 0; }
+    .pdf-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border: 1px solid #e0e0e0; border-radius: 6px; margin-bottom: 8px; }
+    .pdf-name { word-break: break-word; padding-right: 12px; }
+    #status { margin-top: 10px; font-weight: 500; color: #0066cc; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>PDF Admin</h1>
+    <a href="index.html">← Back to Public Site</a>
+  </header>
+
+  <div class="card">
+    <label for="tokenInput"><strong>1. GitHub Personal Access Token:</strong></label>
+    <input type="password" id="tokenInput" placeholder="Paste your fine-grained GitHub token here..." onchange="saveToken()">
+    <small style="color: #666;">Saved locally in your browser session only. Never uploaded to GitHub.</small>
+  </div>
+
+  <div class="card">
+    <label for="fileInput"><strong>2. Upload a New PDF:</strong></label>
+    <input type="file" id="fileInput" accept="application/pdf">
+    <button onclick="uploadPDF()">Upload PDF</button>
+    <div id="status"></div>
+  </div>
+
+  <h2>Manage Existing PDFs</h2>
+  <ul class="pdf-list" id="adminPdfList">Loading...</ul>
+
+  <script>
+    const GITHUB_USER = 'Redmond';
+    const GITHUB_REPO = 'Abclookup';
+    const FOLDER_PATH = 'pdfs';
+
+    // Load saved token from sessionStorage if available
+    document.getElementById('tokenInput').value = sessionStorage.getItem('gh_token') || '';
+
+    function saveToken() {
+      sessionStorage.setItem('gh_token', document.getElementById('tokenInput').value.trim());
+    }
+
+    function getToken() {
+      const token = document.getElementById('tokenInput').value.trim();
+      if (!token) {
+        alert('Please enter your GitHub Personal Access Token first.');
+        return null;
+      }
+      return token;
+    }
+
+    async function loadAdminList() {
+      const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${FOLDER_PATH}?t=${Date.now()}`;
+      try {
+        const res = await fetch(url);
+        const files = await res.json();
+        const pdfs = files.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+        
+        const list = document.getElementById('adminPdfList');
+        if (pdfs.length === 0) {
+          list.innerHTML = '<li>No PDFs uploaded yet.</li>';
+          return;
+        }
+        list.innerHTML = pdfs.map(pdf => {
+          const fileUrl = `${FOLDER_PATH}/${encodeURIComponent(pdf.name)}`;
+          return `
+            <li class="pdf-item">
+              <span class="pdf-name">${pdf.name}</span>
+              <div class="actions">
+                <a href="${fileUrl}" target="_blank" class="view-btn">View</a>
+                <button class="delete-btn" onclick="deletePDF('${pdf.name}', '${pdf.sha}')">Delete</button>
+              </div>
+            </li>
+          `;
+        }).join('');
+      } catch (e) {
+        document.getElementById('adminPdfList').innerHTML = '<li>Error loading files. Check repo settings.</li>';
+      }
+    }
+
+    function uploadPDF() {
+      const token = getToken();
+      if (!token) return;
+
+      const fileInput = document.getElementById('fileInput');
+      const file = fileInput.files[0];
+      if (!file) return alert('Select a PDF file first.');
+
+      const status = document.getElementById('status');
+      status.textContent = 'Encoding and uploading...';
+
+      const reader = new FileReader();
+      reader.onload = async function() {
+        const base64Content = reader.result.split(',')[1];
+        const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${FOLDER_PATH}/${encodeURIComponent(file.name)}`;
+
+        try {
+          const response = await fetch(url, {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              message: `Upload ${file.name}`,
+              content: base64Content
+            })
+          });
+
+          if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.message || 'Upload failed');
+          }
+
+          status.textContent = 'Uploaded! Note: GitHub Pages takes ~45 seconds to publish the new file.';
+          fileInput.value = '';
+          loadAdminList();
+        } catch (error) {
+          status.textContent = 'Error: ' + error.message;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function deletePDF(filename, sha) {
+      const token = getToken();
+      if (!token) return;
+      if (!confirm(`Are you sure you want to delete "${filename}"?`)) return;
+
+      const status = document.getElementById('status');
+      status.textContent = `Deleting ${filename}...`;
+
+      const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${FOLDER_PATH}/${encodeURIComponent(filename)}`;
+
+      try {
+        const response = await fetch(url, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: `Delete ${filename}`,
+            sha: sha
+          })
+        });
+
+        if (!response.ok) throw new Error('Delete failed');
+        status.textContent = `Deleted ${filename}.`;
+        loadAdminList();
+      } catch (error) {
+        status.textContent = 'Error: ' + error.message;
+      }
+    }
+
+    loadAdminList();
+  </script>
+</body>
+</html>
